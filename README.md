@@ -6,6 +6,10 @@
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square">
 </p>
 
+<p align="center">
+  <img src="preview.jpg" alt="动字实验台操作台" width="100%">
+</p>
+
 独立的动字歌词模组：**一个模组、一个入口**。样式里只有「动字实验台」，点进去就是整页操作台——左歌词与镜头、中 16:9 预览、右方案与勾选，全部能力都在里面完成。
 
 仓库不发 Release，版本用 tag 标记，代码以 `main` 为准。
@@ -13,12 +17,6 @@
 | 模组 | 一句话 |
 | --- | --- |
 | **动字实验台**<br>`visualizer-motionlab` | 24 套现成方案、262 项可选能力、12 个 3D 世界；简易 / 详细两套操作台，一键生成与一键导出。 |
-
-## 预览
-
-![动字实验台操作台](preview.jpg)
-
-Folia 实机截图（1280×720）。
 
 ## 安装
 
