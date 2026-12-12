@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="preview.jpg" alt="动字实验台操作台" width="100%">
+  <img src="assets/hero-motionlab.jpg" alt="动字实验台操作台" width="100%">
 </p>
 
 独立的动字歌词模组：**一个模组、一个入口**。样式里只有「动字实验台」，点进去就是整页操作台——左歌词与镜头、中 16:9 预览、右方案与勾选，全部能力都在里面完成。
