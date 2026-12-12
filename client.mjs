@@ -1,5 +1,5 @@
 // mods/visualizer-motionlab/client.mjs
-// 动字实验台：三种与文字PV 不同的动字范式，共用一个时间轴。
+// 动字实验台：三种动字范式，共用一个时间轴。
 //
 // 设计上的两条硬规矩：
 //   - 全部画面从「歌词时间 + ctx.audio」现算，不用 CSS transition。
@@ -749,7 +749,7 @@ const STAGE_TALL_LAYOUTS = new Set([
  * 这一层不需要 Three.js：不传 three 时它用主题自带的 CSS 底纹当世界。
  * 代价是配色与字体全跟主题走，不吃 Folia 的主题色。
  */
-/** 播放条「一键生成」用：临时覆盖一层参数并当场重建，不写宿主设置（跟文字PV 的 omakase 一样即点即换）。 */
+/** 播放条「一键生成」用：临时覆盖一层参数并当场重建，不写宿主设置（即点即换）。 */
 let liveOverride = null;
 /** 当前真正挂着的舞台构建函数；只有它为真时才谈得上「一键生成」。 */
 let liveBuild = null;
@@ -1107,7 +1107,7 @@ const openConsole = (folium, panelCtx) => {
 export default function activate(folium) {
 
   /* 22 套成品预设与「编排」模式已删除：整个模组只留一个入口「动字实验台」，
-   * 全部能力在它的操作台里勾（与文字PV 同构，不再一个主题一个模式）。 */
+   * 全部能力在它的操作台里勾（一个入口，不再一个主题一个模式）。 */
 
   /* ---------------- 动字 · 操作台 ----------------
    * 面板只留一个入口按钮，真正的编辑界面是独立引擎页（consolePage.mjs）。
@@ -1293,11 +1293,11 @@ export default function activate(folium) {
     },
   });
 
-  /* ---- 播放条上的两颗按钮：照「文字PV」那一对 —— 一键生成 / 一键导出。
+  /* ---- 播放条上的两颗按钮 —— 一键生成 / 一键导出。
      结构也照搬：宿主给的自定义元素当 22×22 的 host（留在流里但用负 margin 抵回宽度，
-     跟文字PV 同一个槽、同一个尺寸），主位放一键生成，一键导出落在它正上方 30px。
+     跟宿主胶囊同一个槽、同一个尺寸），主位放一键生成，一键导出落在它正上方 30px。
      只在「动字实验台」这套样式下露脸，切走就整块 display:none，不占槽位。 ---- */
-  // 宿主里的样式 id 是带命名空间的 mod:<模组目录>:<样式 id>（文字PV 就是 mod:visualizer-kinetic:kinetic）。
+  // 宿主里的样式 id 是带命名空间的 mod:<模组目录>:<样式 id>。
   // 只比裸 'console' 永远不成立，按钮会整块 display:none —— 这就是上一版看不见的原因。
   const CONSOLE_MODE_ID = 'mod:visualizer-motionlab:console';
   const isMine = () => {
@@ -1334,12 +1334,12 @@ export default function activate(folium) {
           const hostEl = (container.getRootNode && container.getRootNode().host) || container;
           hostEl.style.cssText = 'position:relative;display:block;flex:0 0 auto;width:22px;height:22px;margin:0 -26px 0 0;pointer-events:auto;';
           // 宿主会反复重挂槽：上一轮的按钮要清掉，否则留着挂在旧 host 上（量到 0 尺寸、点击还在）。
-          // 用自己的标记清，避免误伤「文字PV」同名的两颗。
+          // 用自己的标记清，避免误伤同名按钮。
           document.querySelectorAll('button[data-motionlab]').forEach((el) => el.remove());
 
           const color = (barCtx && typeof barCtx.getColors === 'function') ? (barCtx.getColors().text || '') : '';
 
-          // 图标跟文字PV 同一副骨相：13px 线稿、1.9 描边。
+          // 图标同一副骨相：13px 线稿、1.9 描边。
           const ICO_GEN = '<svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11.6 3.4l1.8 4.4 4.4 1.8-4.4 1.8-1.8 4.4-1.8-4.4-4.4-1.8 4.4-1.8z"/><path d="M18.4 15.2l.85 2.05 2.05.85-2.05.85-.85 2.05-.85-2.05-2.05-.85 2.05-.85z"/></svg>';
           const ICO_EXPORT = '<svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.2v8.6"/><path d="M8.6 9.6L12 13l3.4-3.4"/><path d="M5.2 15.4v3.1c0 .8.6 1.4 1.4 1.4h10.8c.8 0 1.4-.6 1.4-1.4v-3.1"/></svg>';
           const SPIN = '<svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4.2a7.8 7.8 0 1 1-5.52 2.28"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.9s" repeatCount="indefinite"/></path></svg>';
@@ -1364,7 +1364,7 @@ export default function activate(folium) {
             return b;
           };
 
-          // ---- 主位：一键生成。跟文字PV 一样，点一下当场换一套，不弹浮层。
+          // ---- 主位：一键生成。点一下当场换一套，不弹浮层。
           const genBtn = mk('一键生成', ICO_GEN);
           genBtn.dataset.state = 'idle';
           genBtn.addEventListener('click', (event) => {
@@ -1437,7 +1437,7 @@ export default function activate(folium) {
           container.appendChild(genBtn);
           container.appendChild(exportBtn);
 
-          // ---- 摆放（照「文字PV」同款算法搬的）：
+          // ---- 摆放（摆放算法）：
           // 生成键贴到槽里锚点（宿主那颗 MV 键）右侧；
           // 导出键落在它正上方，垂直中心与胶囊上那枚「下一首」箭头对齐 —— 就是用户要的「一条线平齐」。
           const parentSlot = hostEl.parentElement || null;
