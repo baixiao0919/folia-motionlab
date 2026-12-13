@@ -983,7 +983,33 @@ const yuraToGlobal = (code) => {
 };
 
 let pagePromise = null;
-const buildConsolePage = () => {
+/** 操作台的勾选与导出设置由 client 从 folium.storage 取出，页面只负责改它。 */
+const readConsolePrefs = async (folium) => {
+  try {
+    const store = folium && folium.storage;
+    if (!store || typeof store.get !== 'function') return {};
+    const value = await store.get('motionlab.prefs');
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+    /* 旧版同源 iframe 把勾选写在宿主 localStorage 的 motionlab.* 键里，升级后搬一次。 */
+    const legacy = {};
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (key && key.indexOf('motionlab.') === 0) legacy[key] = localStorage.getItem(key);
+      }
+    } catch { /* 宿主不允许读也不影响新存储 */ }
+    if (Object.keys(legacy).length) {
+      try { await store.set('motionlab.prefs', legacy); } catch { /* 配额不够就先用内存 */ }
+      return legacy;
+    }
+    return {};
+  } catch (error) {
+    try { folium.log && folium.log.warn && folium.log.warn('读取操作台设置失败', error); } catch { /* 忽略 */ }
+    return {};
+  }
+};
+
+const buildConsolePage = (prefsPromise) => {
   if (!pagePromise) {
     pagePromise = Promise.all([
       fetch(new URL('./yura.js', import.meta.url)).then((res) => { if (!res.ok) throw new Error('yura-fetch-' + res.status); return res.text(); }),
@@ -1000,7 +1026,11 @@ const buildConsolePage = () => {
       })
       .catch((error) => { pagePromise = null; throw error; });
   }
-  return pagePromise;
+  const prefs = (prefsPromise || Promise.resolve({})).catch(() => ({})).then((value) => value || {});
+  return Promise.all([pagePromise, prefs]).then(([html, value]) => {
+    const safe = JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+    return html.replace('<script type="module">', '<script>window.__ML_PREFS__=' + safe + ';</script><script type="module">');
+  });
 };
 
 /** 最近一次挂载设置面板时拿到的 panelCtx：播放条上的「编辑台」按钮要靠它写回设置。 */
@@ -1043,9 +1073,10 @@ const openConsole = (folium, panelCtx) => {
   const layer = document.createElement('div');
   layer.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#08090d;display:flex';
   const frame = document.createElement('iframe');
-  // 页面是我们自己的代码，开 same-origin 才能让操作台的 localStorage 记住勾选与导出设置；
-  // 保存方案 / 导出 AE 都要靠页内下载，所以必须显式放行 allow-downloads，否则 Folia 里点保存没反应。
-  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-downloads');
+  // 页面是我们自己的代码，但不给它宿主 origin：localStorage / IndexedDB 都留在沙箱里，
+  // 需要记住的设置、字体与背景图全部走 postMessage 交给 client 保存。
+  // 保存方案 / 导出 AE 都要靠页内下载，所以必须显式放行 allow-downloads。
+  frame.setAttribute('sandbox', 'allow-scripts allow-downloads');
   frame.style.cssText = 'flex:1;border:0;width:100%;height:100%;background:#08090d';
   layer.append(frame);
   document.body.append(layer);
@@ -1078,6 +1109,29 @@ const openConsole = (folium, panelCtx) => {
     } else if (data.type === 'exp') {
       // 操作台里的导出设置：记下来，播放条那颗「一键导出」就用它，别再固定 1080p。
       if (data.spec && typeof data.spec === 'object') lastExportSpec = data.spec;
+    } else if (data.type === 'prefs') {
+      // 页内没有宿主 origin，勾选与导出设置由 client 写进 folium.storage。
+      try {
+        if (folium.storage && typeof folium.storage.set === 'function') {
+          folium.storage.set('motionlab.prefs', data.values && typeof data.values === 'object' ? data.values : {})
+            .catch((error) => { folium.log && folium.log.warn && folium.log.warn('保存操作台设置失败', error); });
+        }
+      } catch (error) {
+        folium.log && folium.log.warn && folium.log.warn('保存操作台设置失败', error);
+      }
+    } else if (data.type === 'asset-read' || data.type === 'asset-write' || data.type === 'asset-delete') {
+      // 字体、背景图 / 视频、角色图层是二进制，folium.storage 只有 1MB；走主入口写进模组数据目录。
+      const reply = (result) => {
+        try {
+          frame.contentWindow.postMessage(Object.assign({ type: data.type + '-result', id: data.id }, result || {}), '*');
+        } catch { /* 页面已关 */ }
+      };
+      const args = data.type === 'asset-write'
+        ? [data.asset, data.name, data.mime, data.data]
+        : [data.asset];
+      folium.rpc.call(data.type, ...args)
+        .then((result) => reply(result && typeof result === 'object' ? result : { ok: false, error: 'asset-empty-result' }))
+        .catch((error) => reply({ ok: false, error: String((error && error.message) || error) }));
     } else if (data.type === 'export') {
       const spec = data.spec || {};
       folium.rpc.call('export-video', spec)
@@ -1093,7 +1147,7 @@ const openConsole = (folium, panelCtx) => {
   };
   window.addEventListener('message', onMessage);
 
-  buildConsolePage().then((html) => { frame.srcdoc = html; }).catch((error) => {
+  buildConsolePage(readConsolePrefs(folium)).then((html) => { frame.srcdoc = html; }).catch((error) => {
     const note = document.createElement('div');
     note.textContent = '操作台页面没加载起来：' + String((error && error.message) || error);
     note.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#b9b9b9;font-size:13px';
