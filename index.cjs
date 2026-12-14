@@ -24,17 +24,17 @@ module.exports = function activate(api) {
     } catch { /* 忽略 */ }
   };
 
-  const assetBase = (key) => {
+  const assetBase = async (key) => {
     const name = ASSET_KEYS[key];
     if (!name) throw new Error('asset-unknown:' + String(key));
     const dir = path.join(api.storage.paths.data, 'assets');
-    fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.mkdir(dir, { recursive: true });
     return path.join(dir, name);
   };
 
   api.rpc.handle('asset-read', async (key) => {
     try {
-      const base = assetBase(key);
+      const base = await assetBase(key);
       const blob = await fs.promises.readFile(base + '.bin');
       let meta = {};
       try { meta = JSON.parse(await fs.promises.readFile(base + '.json', 'utf8')) || {}; } catch { /* 没有元信息也能读 */ }
@@ -55,7 +55,7 @@ module.exports = function activate(api) {
     try {
       if (typeof data !== 'string' || data.length === 0) return { ok: false, error: 'asset-empty' };
       if (data.length > 200 * 1024 * 1024) return { ok: false, error: 'asset-too-large' };
-      const base = assetBase(key);
+      const base = await assetBase(key);
       const buffer = Buffer.from(data, 'base64');
       await fs.promises.writeFile(base + '.bin.tmp', buffer);
       await fs.promises.rename(base + '.bin.tmp', base + '.bin');
@@ -72,7 +72,7 @@ module.exports = function activate(api) {
 
   api.rpc.handle('asset-delete', async (key) => {
     try {
-      const base = assetBase(key);
+      const base = await assetBase(key);
       await Promise.all([
         fs.promises.rm(base + '.bin', { force: true }),
         fs.promises.rm(base + '.bin.tmp', { force: true }),
